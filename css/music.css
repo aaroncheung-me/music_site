@@ -1,0 +1,1538 @@
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../fonts/fraunces-v38-latin-normal-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../fonts/fraunces-v38-latin-italic-variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Oswald';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/oswald-v57-latin-700.woff2') format('woff2');
+}
+
+/* ── Music site custom properties ────────────────────────────────────────── */
+/* "The Practice Record" — an editorial, magazine-spread-style piece tying
+   the instruments I know/want to learn to research on music & learning.
+   Side-scrolling panels, ink-on-paper (deliberately no dark/light toggle --
+   see .record below). This page does NOT use the shared --clr-* theme
+   tokens from tui.css, same spirit as art/css/art.css's own independent
+   theme. Everything is scoped under .record so it can't leak into / clash
+   with the shared header & footer chrome, which still follow the shared
+   theme as normal. */
+
+html, body {
+  height: 100svh;
+  overflow: hidden;
+}
+
+body {
+  /* tui.css gives body padding: 1rem (minus bottom) as part of the shared
+     portfolio layout -- that's the small white border around the page.
+     Zeroing it here rather than editing tui.css itself (shared/frozen).
+     Desktop only -- see the mobile media query below, which needs its own
+     top padding reserved for the fixed #mobile-header. */
+  padding: 0;
+}
+
+@media screen and (max-width: 768px) {
+  body {
+    /* Put tui.css's own mobile body padding back (it reserves top space
+       for the fixed #mobile-header, which the desktop-only rule above
+       would otherwise wipe out) -- same values tui.css uses at this
+       breakpoint. */
+    padding: 2vw;
+    padding-top: calc(2vw + 2.5rem);
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    /* tui.css forces overflow-y: scroll !important at this breakpoint for
+       the rest of the portfolio's mobile pages. Desktop mode (still a
+       horizontal scroller, no page-level vertical scroll) runs all the
+       way down to 761px, so this has to be beaten with an !important of
+       our own down to that width (a normal overflow:hidden elsewhere in
+       this file can't win against tui's !important, regardless of load
+       order). Below 760px the real mobile layout takes over and wants the
+       opposite -- see the @media (max-width: 760px) block further down,
+       which re-overrides this back to a normal scrolling page and wins
+       the tie because it's declared later in the file. */
+    overflow-y: hidden !important;
+  }
+}
+
+#music-main {
+  min-height: 100svh;
+}
+
+.record {
+  /* Deliberately one visual world -- ink on paper, like the physical
+     magazine spreads this is patterned after -- rather than following the
+     shared dark/light toggle. A "dark mode" version of a paper page would
+     undercut the print conceit the whole layout is built on. */
+  --paper: #fbfaf7;
+  --paper-line: #dcd8cf;
+  --ink: #16130f;
+  --ink-soft: #5c564a;
+  --ink-faint: #a39b89;
+  --accent: #c81e18;
+  --accent-deep: #8a1310;
+  --accent-tint: #f3d9d6;
+
+  /* Fraunces is a true variable font here (opsz 9-144, wght 300-900, both
+     italic and roman) -- font-optical-sizing: auto (the CSS default) lets
+     the browser pick the right cut automatically per element's font-size,
+     so the same family reads as an ornate display face at 200px and a
+     sturdy text face at 16px without two separate font-families. */
+  --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --utility: 'Oswald', 'Arial Narrow', sans-serif;
+
+  --edge: clamp(20px, 3.6vw, 56px);
+
+  /* The shared #footer (tui.css) is a fixed bar pinned to the real
+     viewport bottom that sits on top of page content rather than pushing
+     it up. Reserving that height as padding here (with border-box) keeps
+     .record's own box at 100svh but shrinks the usable content area so
+     nothing ends up underneath it. */
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-bottom: var(--footer-height, 2.8rem);
+}
+
+.record * { box-sizing: border-box; }
+.record a { color: inherit; }
+.record ::selection { background: var(--accent); color: var(--paper); }
+
+/* ── scroller ──────────────────────────────────────────────────────── */
+
+.record .scroller {
+  position: relative;
+  flex: 1;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* No scroll-snap -- it fought native touch momentum on mobile (the
+     browser trying to snap to a panel edge mid-gesture reads as the scroll
+     getting yanked back, causing visible jitter on swipe), so this is
+     plain continuous scroll instead of a snap-to-panel slideshow. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-faint) transparent;
+}
+
+.record .scroller::-webkit-scrollbar { height: 8px; }
+.record .scroller::-webkit-scrollbar-thumb { background: var(--ink-faint); }
+.record .scroller::-webkit-scrollbar-track { background: transparent; }
+
+/* ── rail nav ──────────────────────────────────────────────────────── */
+/* Lives inside every .chapter-rail (see below) instead of floating as a
+   separate overlay -- same five-chapter list repeated in each rail, with
+   that rail's own chapter expanded to show its entries (mirroring the
+   .index/.sub-index table of contents on the cover), so navigation always
+   reads as part of wherever you currently are rather than a detached
+   control bar. margin-top: auto pins it to the bottom of the rail,
+   underneath the letter and caption. */
+.record .rail-nav {
+  margin-top: auto;
+  padding-top: 18px;
+  width: 100%;
+}
+
+.record .rail-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.record .rail-index > li {
+  padding: 7px 0;
+  border-top: 1px solid var(--paper-line);
+}
+
+.record .rail-index > li:first-child { border-top: none; }
+
+.record .rail-index a {
+  display: block;
+  font-family: var(--utility);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-decoration: none;
+  /* Invisible tap-target padding -- the negative margin cancels the
+     layout push so the rail's tight row spacing looks untouched, but the
+     link's own hit-rect (what touch-target-size checks measure) grows to
+     a proper size instead of just the ~13px text line-height. */
+  padding: 6px 0;
+  margin: -6px 0;
+}
+
+.record .rail-index a:hover { color: var(--ink); }
+
+.record .rail-index a b {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+  margin-right: 4px;
+}
+
+.record .rail-index li.is-current > a { color: var(--ink); }
+
+.record .rail-subindex {
+  list-style: none;
+  margin: 6px 0 0;
+  padding-left: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.record .rail-subindex a {
+  display: block;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  /* Same invisible tap-target padding as .rail-index a. */
+  padding: 5px 0;
+  margin: -5px 0;
+}
+
+.record .rail-subindex li.is-active > a { color: var(--accent); }
+
+@media (max-width: 760px) {
+  /* The rail itself shrinks drastically on phone width (see .chapter-rail
+     below) -- full chapter titles and sub-entry lists don't fit, so this
+     collapses to bare letters only, still tappable to jump chapters, with
+     the per-entry list dropped entirely rather than trying to shrink text
+     past legibility. */
+  .record .rail-nav { padding-top: 10px; }
+  .record .rail-index a { font-size: 0; }
+  .record .rail-index a b { font-size: 14px; margin-right: 0; }
+  .record .rail-subindex { display: none; }
+}
+
+/* ── panel ─────────────────────────────────────────────────────────── */
+
+.record .panel {
+  position: relative;
+  flex: 0 0 min(1180px, 96vw);
+  min-height: 100%;
+  border-right: 1px solid var(--paper-line);
+  /* Top/bottom padding clear the .masthead/.folio bars (each up to 38px
+     tall) -- kept a small buffer above that on both mins rather than
+     trimming flush, so the two never touch on a short viewport. Tightened
+     from the original clamp(40/60, 46/56) to reclaim vertical room on
+     shorter screens; the buffer above 38px is what keeps it safe. */
+  padding: clamp(40px, 5.2vh, 58px) var(--edge) clamp(42px, 5.5vh, 54px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.record .panel--compact { flex-basis: min(760px, 92vw); }
+.record .panel:last-child { border-right: none; }
+
+/* Double barline -- standard music notation for "something changes here"
+   (a section, a key) -- marks the boundary where tone actually flips
+   between light and dark, so that shift reads as structural rather than
+   just another page turn. Ordinary same-tone boundaries keep the plain
+   single border-right above; this adds a second thin line just inside it
+   only at a light<->dark seam. */
+.record .panel:not(.panel--dark):has(+ .panel--dark)::after,
+.record .panel--dark:has(+ .panel:not(.panel--dark))::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 5px;
+  width: 1px;
+  background: var(--paper-line);
+  z-index: 4;
+}
+
+/* Five-line staff -- drawn as fixed 1px hard stops in a single
+   (non-repeating) gradient sized to an exact 21px pattern, not
+   percentages (which would make the lines thicker/thinner as the bar's
+   own clamp()'d height changes). currentColor means it automatically
+   matches whatever text color the bar it's on already has (light on the
+   black masthead, dark on the white folio), so this one value works for
+   both without a separate rule each. Applied directly on .masthead/.folio
+   themselves (not a separate child element) and sized to the bar's full
+   width -- every panel's bar carries this same background, including the
+   now-empty ones (see below), so the lines run unbroken across every
+   panel's own bar all the way from one rail to the next, instead of
+   restarting inside each panel. */
+.record {
+  --staff-lines: linear-gradient(
+    to bottom,
+    currentColor 0, currentColor 1px, transparent 1px, transparent 5px,
+    currentColor 5px, currentColor 6px, transparent 6px, transparent 10px,
+    currentColor 10px, currentColor 11px, transparent 11px, transparent 15px,
+    currentColor 15px, currentColor 16px, transparent 16px, transparent 20px,
+    currentColor 20px, currentColor 21px
+  );
+}
+
+/* Header bar -- a full-bleed white band running across every panel (and
+   the rail, see .chapter-rail .masthead below), light or dark, so it
+   reads as one continuous strip along the top of the whole page rather
+   than appearing and disappearing as the tone underneath it changes.
+   Literal colors (not var(--ink)/var(--paper)), since this bar is always
+   the same regardless of panel tone -- on a dark panel especially, where
+   the panel's own background is nearly the same black, the border-bottom
+   is what keeps the bar's own edge visible even though its fill blends
+   into what's behind it. The "Music" label and clef only actually appear
+   on the cover and the rails (see HTML) -- individual chapter panels
+   render this same bar with no children at all, just the staff lines
+   continuing across them. */
+.record .masthead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* -1px, not 0 -- .panel has its own border-right dividing adjacent
+     panels, which otherwise cuts a thin vertical notch through the staff
+     at every panel boundary. Extending the bar's own background 1px past
+     the panel's edge paints over that pixel instead. */
+  right: -1px;
+  height: clamp(30px, 4.2vh, 38px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 var(--edge);
+  background-color: #fbfaf7;
+  background-image: var(--staff-lines);
+  background-size: 100% 21px;
+  background-repeat: no-repeat;
+  background-position: left center;
+  color: #16130f;
+  border-bottom: 1px solid #dcd8cf;
+  font-family: var(--utility);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  z-index: 3;
+}
+
+.record .bar-label { flex: none; position: relative; }
+
+/* Sits on top of the staff (z-index above the clef, which stays z-index:
+   auto/0 in the same stacking context) with a solid patch of the bar's
+   own background color directly behind the letters -- blanks out
+   whichever staff line(s) would otherwise run straight through the text,
+   so the words read as sitting above the staff rather than notation
+   crossing through them. Literal colors, same reasoning as the bars
+   themselves: each is always the same regardless of panel tone. */
+.record .masthead .bar-label {
+  z-index: 2;
+  background-color: #fbfaf7;
+  padding: 5px 30px;
+  margin: 0 -3px;
+}
+
+.record .folio .bar-label {
+  z-index: 2;
+  background-color: #16130f;
+  padding: 5px 30px;
+  margin: 0 -3px;
+}
+
+.record .staff-clef {
+  flex: none;
+  position: relative;
+  z-index: 2;
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1;
+}
+
+/* Key-signature sharp -- sits right after the clef, same as real
+   notation, on the rail's own masthead/folio only (not the cover's).
+   -8px pulls it in against the clef instead of inheriting the bar's
+   full 14px gap, so the two read as one unit the way a clef and its
+   key signature do. The 21px staff pattern is vertically centered in
+   the bar (background-position: center), so its middle line sits
+   exactly on that center and every other line is a fixed +/-5px
+   multiple from it regardless of the bar's own clamp()'d height --
+   -10px lands on the top line (treble convention, e.g. F#), -5px on
+   the second line from the top (bass convention for the same F#). */
+.record .chapter-rail .staff-sharp {
+  flex: none;
+  position: relative;
+  z-index: 2;
+  margin-left: -8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.record .masthead .staff-sharp { transform: translateY(-13px); }
+.record .folio .staff-sharp { transform: translateY(-7px); }
+
+/* Decorative notes riding the staff -- two different lines now, one per
+   hand: masthead (treble/right hand) plays
+   B A G G G G G D B A G A A A A G B A G G G G D G G A A B B D, folio
+   (bass/left hand) plays
+   G D B C G B C G B G C D F B D F B F D E G B E G B G E. Plain natural-
+   note letters mapped to one evenly-spaced diatonic scale (C lowest, B
+   highest, 3px/step) since no octave was specified -- shared between
+   both hands only for consistent vertical scale, not because they're
+   meant to be the same register. Applied as a mask rather than a
+   background image -- masks only care about the shape's
+   alpha/luminance, not its own fill color, so background-color:
+   currentColor still paints it correctly on both the light masthead and
+   the dark folio from one shared rule. z-index 1 keeps it behind the
+   label patch and the clef (both z-index 2), so on the cover/rail bars
+   it reads as texture filling the space around them rather than
+   competing with them. */
+.record .masthead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: currentColor;
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 24' preserveAspectRatio='none'%3E%3Ccircle cx='10' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='30' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='50' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='70' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='90' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='110' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='130' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='150' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='170' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='190' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='210' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='230' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='250' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='270' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='290' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='310' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='330' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='350' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='370' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='390' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='410' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='430' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='450' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='470' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='490' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='510' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='530' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='550' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='570' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='590' cy='18' r='2.2' fill='white'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 24' preserveAspectRatio='none'%3E%3Ccircle cx='10' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='30' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='50' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='70' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='90' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='110' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='130' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='150' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='170' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='190' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='210' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='230' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='250' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='270' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='290' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='310' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='330' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='350' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='370' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='390' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='410' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='430' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='450' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='470' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='490' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='510' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='530' cy='6' r='2.2' fill='white'/%3E%3Ccircle cx='550' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='570' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='590' cy='18' r='2.2' fill='white'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 60%;
+  mask-size: 100% 60%;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  pointer-events: none;
+}
+
+.record .folio::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: currentColor;
+  opacity: 1;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 24' preserveAspectRatio='none'%3E%3Ccircle cx='10' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='30' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='50' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='70' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='90' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='110' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='130' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='150' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='170' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='190' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='210' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='230' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='250' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='270' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='290' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='310' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='330' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='350' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='370' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='390' cy='15' r='2.2' fill='white'/%3E%3Ccircle cx='410' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='430' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='450' cy='15' r='2.2' fill='white'/%3E%3Ccircle cx='470' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='490' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='510' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='530' cy='15' r='2.2' fill='white'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 24' preserveAspectRatio='none'%3E%3Ccircle cx='10' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='30' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='50' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='70' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='90' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='110' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='130' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='150' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='170' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='190' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='210' cy='21' r='2.2' fill='white'/%3E%3Ccircle cx='230' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='250' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='270' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='290' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='310' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='330' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='350' cy='12' r='2.2' fill='white'/%3E%3Ccircle cx='370' cy='18' r='2.2' fill='white'/%3E%3Ccircle cx='390' cy='15' r='2.2' fill='white'/%3E%3Ccircle cx='410' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='430' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='450' cy='15' r='2.2' fill='white'/%3E%3Ccircle cx='470' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='490' cy='3' r='2.2' fill='white'/%3E%3Ccircle cx='510' cy='9' r='2.2' fill='white'/%3E%3Ccircle cx='530' cy='15' r='2.2' fill='white'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 60%;
+  mask-size: 100% 60%;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+  pointer-events: none;
+}
+
+/* Notes only belong on the individual entry panels -- the rail's and
+   the cover's own masthead/folio both carry the clef (the rail's also
+   has the sharp right after it), and the note pattern was landing
+   underneath/across them, reading as clutter rather than a key
+   signature. content: none removes the pseudo-element entirely in
+   these contexts rather than just hiding it. */
+.record .chapter-rail .masthead::before,
+.record .chapter-rail .folio::before,
+.record .cover .masthead::before,
+.record .cover .folio::before {
+  content: none;
+}
+
+.record .staff-clef--treble { font-size: 29px; }
+.record .staff-clef--bass { font-size: 29px; }
+
+/* Inverted panels -- used sparingly, tied to what's actually happening in
+   a chapter (its turn, a threshold into the next letter), never just
+   alternated for its own sake. Every component color below is already
+   driven by these tokens, so redefining them here re-inverts everything
+   inside -- marks, rules, accent -- without a separate dark ruleset. */
+.record .panel--dark {
+  background: #16130f;
+  color: var(--paper);
+  --ink: var(--paper);
+  --ink-soft: #c7c0b1;
+  --ink-faint: #8b8474;
+  --paper-line: rgba(251, 250, 247, 0.2);
+  --accent: #ff4d3f;
+  --accent-deep: #ff8177;
+  --accent-tint: rgba(255, 77, 63, 0.2);
+}
+
+/* ── shared editorial furniture ───────────────────────────────────────── */
+
+/* margin-bottom here (not just spacing added lower down the page) --
+   every entry panel puts .kicker directly above .entry-copy with no
+   other gap between them, so without this the label sat flush against
+   the giant number/title below it on all 17 entries. .cover-blurb zeroes
+   it back out below since that context already spaces its own kicker
+   via flex gap. */
+.record .kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(10px, 1.8vh, 22px);
+  font-family: var(--utility);
+  font-weight: 700;
+  font-size: clamp(11px, 1.02vh, 12.5px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  flex: none;
+}
+
+.record .kicker::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: var(--accent);
+  flex: none;
+}
+
+.record .kicker b {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+}
+
+/* Footer bar -- full bleed, black, carrying the byline and page number,
+   the same on every panel regardless of light/dark tone (and on the
+   rail, see .chapter-rail .folio below) -- one continuous strip along
+   the bottom of the whole page, same reasoning as .masthead above.
+   Literal colors, not var(--ink)/var(--paper): this bar is always the
+   same black regardless of what panel it's on. "Aaron Cheung" and the
+   bass clef only actually appear on the cover and the rails (see HTML);
+   individual chapter panels render this same bar with no children, just
+   the staff lines continuing across them. */
+.record .folio {
+  position: absolute;
+  left: 0;
+  right: -1px;
+  bottom: 0;
+  height: clamp(30px, 4.2vh, 38px);
+  padding: 0 var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background-color: #16130f;
+  background-image: var(--staff-lines);
+  background-size: 100% 21px;
+  background-repeat: no-repeat;
+  background-position: left center;
+  color: #fbfaf7;
+  border-top: 1px solid rgba(251, 250, 247, 0.15);
+  font-family: var(--utility);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+}
+
+/* ── cover / index ─────────────────────────────────────────────────── */
+
+/* Diagonal split -- corner-to-corner (0,0) to (100%,100%) of the content
+   area between the header and footer bars (not the whole panel), so the
+   split's own corners land right at the header's bottom edge and the
+   footer's top edge instead of measuring through the space those solid
+   bars already occupy. A clip-path polygon in percentages draws this
+   natively regardless of the content area's own aspect ratio, no need to
+   compute a pixel angle. Sits above the plain paper .cover background
+   but below the readable content and the SOUND marks. */
+.record .cover-split {
+  position: absolute;
+  top: clamp(30px, 4.2vh, 38px);
+  right: 0;
+  bottom: clamp(30px, 4.2vh, 38px);
+  left: 0;
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  background: #16130f;
+  z-index: 1;
+}
+
+/* S anchors the black corner on its own -- solid paper-white, sitting
+   over the split's bottom-left triangle -- while O/U/N/D run as their
+   own vertical column straight down the middle of the page instead of
+   continuing the diagonal. Hollow -- transparent fill, red stroke --
+   same "outline, no fill" treatment as .entry-num elsewhere on the site,
+   which reads on either the black or the white half underneath it. */
+.record .cover-sound {
+  position: absolute;
+  top: clamp(30px, 4.2vh, 38px);
+  right: 0;
+  bottom: clamp(30px, 4.2vh, 38px);
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.record .cover-sound-letter {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--serif);
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(110px, 20vw, 270px);
+  line-height: 0.1;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--accent);
+}
+
+.record .cover-sound-letter.is-solid {
+  color: #16130f;
+  -webkit-text-stroke: 0;
+}
+
+.record .cover-sound-letter:nth-child(1) { top: 12.5%; left: 30%; }
+.record .cover-sound-letter:nth-child(2) { top: 31.25%; left: 40%; }
+.record .cover-sound-letter:nth-child(3) { top: 50%; left: 50%; }
+.record .cover-sound-letter:nth-child(4) { top: 68.75%; left: 60%; }
+.record .cover-sound-letter:nth-child(5) { top: 87.5%; left: 70%; }
+
+/* Index sits top-right -- flush to the right edge, and to the top rather
+   than vertically centered, so it reads as a table of contents anchored
+   under the header instead of floating mid-page. Keeps it clear of the
+   black triangle (which owns the bottom-left) without needing to invert
+   its own colors. The kicker + blurb move separately, see .cover-blurb
+   below. */
+.record .cover-body {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-start;
+  min-height: 0;
+  gap: 4px;
+}
+
+/* Pulled out of .cover-body's own right-anchored flex flow -- the kicker
+   and blurb sit together in the bottom-left instead, over the split's
+   black triangle, stacked as a normal flex column so their spacing stays
+   automatic rather than two separately-guessed absolute offsets. Reads
+   alongside the byline in the footer directly below it. Light colors for
+   the same reason the byline is: black background underneath it now. */
+.record .cover-blurb {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(clamp(30px, 4.2vh, 38px) + 24px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 19ch;
+}
+
+.record .cover-blurb .kicker { color: #c7c0b1; margin-bottom: 0; }
+
+/* Mobile-only hero (see the mobile block further down) -- desktop's cover
+   already has its own title moment (the masthead's "From the Top" label,
+   the SOUND cascade, this same kicker), so this stays hidden there rather
+   than adding a second, competing one. */
+.record .cover-hero { display: none; }
+
+.record .cover-title {
+  color: #fbfaf7;
+  font-weight: 500;
+  font-size: clamp(19px, 2.6vw, 30px);
+  line-height: 1.2;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.record .cover-title em { font-style: italic; color: var(--accent); }
+
+.record .index { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+
+.record .index li {
+  display: grid;
+  grid-template-columns: 1.1em auto;
+  gap: 14px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--paper-line);
+  font-family: var(--utility);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.record .index li:first-child { border-top: none; }
+
+/* .index li is a 2-column grid (the big letter, then everything else) --
+   its direct children are the grid items. Wrapping the letter + title in
+   one <a> (to make it clickable, see HTML) would otherwise collapse them
+   into a single grid item and squash the whole label into the first
+   1.1em column. display: contents makes the <a> generate no box of its
+   own for layout, so its children (the <b> and the title text) still
+   participate directly in the grid exactly as before -- the link still
+   works, since click handling doesn't depend on the element having its
+   own rendered box. */
+/* Was display: contents (the <a> generating no box at all so its <b> +
+   title children could participate directly in the li's 2-column grid,
+   see the comment above) -- but a boxless anchor also reports a 0x0
+   tap-target rect, failing touch-target-size checks regardless of how
+   large the rendered text looks. grid + subgrid gives the <a> a real box
+   spanning both of the li's columns (the full row -- a properly large tap
+   target) while its own subgrid still hands the exact same column tracks
+   down to <b>/the title text, so the visual layout is unchanged. */
+.record .index li > a {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  text-decoration: none;
+  color: inherit;
+}
+
+.record .index li b {
+  font-family: var(--serif);
+  font-weight: 900;
+  font-style: italic;
+  font-size: 20px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+}
+
+.record .index li.is-current { color: var(--ink); }
+.record .index li.is-current b { color: var(--ink); }
+
+.record .sub-index {
+  grid-column: 2;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.record .sub-index li {
+  display: flex;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+}
+
+.record .sub-index li a {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  /* Same invisible tap-target padding as .rail-index a -- the li's flex
+     gap (4px) provides the visible spacing, this just grows the anchor's
+     own hit-rect around its ~16px line-height without touching layout. */
+  padding: 5px 0;
+  margin: -5px 0;
+}
+
+.record .index li a:hover,
+.record .sub-index li a:hover {
+  color: var(--ink);
+}
+
+.record .sub-index li::before {
+  content: "";
+  width: 12px;
+  height: 1px;
+  margin-top: 0.7em;
+  background: var(--paper-line);
+  flex: none;
+}
+
+/* ── chapter / sticky rail ─────────────────────────────────────────────
+   Each chapter (S/O/U/N/D) wraps its own entries in one .chapter, with
+   the giant letter pulled out into a position:sticky rail instead of
+   living inside that chapter's first entry only. The rail sticks to the
+   scroller's left edge for as long as any part of its .chapter is still
+   in view -- i.e. for the chapter's whole run of entries -- then releases
+   once you scroll past it into the next chapter's own .chapter. This is
+   why every entry (including what used to be a special wide "01" layout
+   with the mark baked in) now shares one plain single-column template
+   with the compact entries below: the rail carries the "which chapter"
+   signal permanently, so entries no longer need to fight for that job. */
+.record .chapter {
+  display: flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+  border-right: 1px solid var(--paper-line);
+}
+
+.record .chapter:last-child { border-right: none; }
+
+.record .chapter-rail {
+  position: sticky;
+  left: 0;
+  z-index: 6;
+  flex: 0 0 auto;
+  width: clamp(150px, 17vw, 240px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  /* auto, not hidden -- the rail now holds the letter, caption, AND the
+     full chapter nav (which can run to 4 sub-entries), so on a short
+     viewport that content can exceed the rail's own height. auto lets it
+     scroll internally instead of silently clipping the nav out of reach. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Top/bottom padding clear the rail's own .masthead/.folio bars, same
+     reasoning as .panel's padding above. */
+  padding: clamp(56px, 9vh, 90px) 20px clamp(46px, 7vh, 56px);
+  background: var(--paper);
+  border-right: 1px solid var(--paper-line);
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+/* The rail's own masthead/folio use var(--edge) like every other bar (up
+   to 56px at wide viewports), but the rail's own content -- letter,
+   caption, nav -- sits at a fixed 20px in from its own padding above.
+   Overriding the bars' horizontal padding here to match that 20px keeps
+   "Music"/"Aaron Cheung" left-aligned with the rest of the rail instead
+   of drifting further right than everything under it. */
+.record .chapter-rail .masthead,
+.record .chapter-rail .folio {
+  padding-left: 0px;
+  padding-right: 0px;
+}
+
+/* Toggled by JS to match whichever entry is currently alongside the rail
+   -- same token-swap trick as .panel--dark, so the letter, caption and
+   rule all invert together automatically. */
+.record .chapter-rail.is-dark {
+  background: #16130f;
+  --ink: var(--paper);
+  --ink-soft: #c7c0b1;
+  --ink-faint: #8b8474;
+  --paper-line: rgba(251, 250, 247, 0.2);
+  --accent: #ff4d3f;
+}
+
+/* Wrap letter+caption(+term-def) so mobile can lay them out as a compact
+   row (letter left, text right) without disturbing desktop's own
+   flex-column rail at all -- display: contents removes these wrapper
+   boxes from layout entirely, so on desktop their children (the letter,
+   and in turn the term-def/caption) fall right back into being direct
+   flex-column children of .chapter-rail exactly as if the wrappers
+   weren't there. Mobile overrides both to real boxes (see the mobile
+   block further down). */
+.record .chapter-rail-head,
+.record .chapter-rail-text {
+  display: contents;
+}
+
+.record .chapter-rail-letter {
+  /* Centered within the rail while everything else (caption, nav) stays
+     left-bound -- align-self overrides the rail's own align-items:
+     flex-start just for this one child. width:100% + text-align:center
+     is needed alongside it since align-self alone only centers the
+     glyph's own box, not the text within it if the box is wider than
+     the glyph (which it usually is, given the letter's natural
+     side-bearing whitespace). */
+  align-self: center;
+  width: 100%;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: clamp(90px, 13vw, 170px);
+  line-height: 0.8;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--ink);
+}
+
+/* Chapter-opener line -- sits under the giant letter, introducing the
+   whole chapter rather than any one entry within it. Stays sticky
+   alongside the letter for as long as the rail itself is stuck. */
+.record .chapter-rail-caption {
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(13px, 1.2vw, 15px);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 22ch;
+  margin-top: clamp(16px, 2.4vh, 24px);
+}
+
+/* Dictionary-style term definition -- used once, on D's rail, since "da
+   capo" is the one chapter title that's also a real musical term worth
+   spelling out. */
+.record .term-def {
+  font-weight: 400;
+  font-size: clamp(12.5px, 1.1vw, 14px);
+  line-height: 1.5;
+  color: var(--ink-faint);
+  max-width: 22ch;
+  margin-top: clamp(12px, 1.6vh, 16px);
+}
+
+.record .term-def b { font-weight: 700; font-style: italic; color: var(--ink); }
+.record .term-def i { font-style: italic; }
+
+.record .flare { color: var(--accent); font-style: italic; }
+
+.record .essay-deck {
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(15px, 1.4vh, 17.5px);
+  line-height: 1.35;
+  color: var(--ink-soft);
+  max-width: 54ch;
+  margin: 0 0 clamp(12px, 1.5vh, 20px);
+}
+
+/* max-width widened from 56ch -- the panel itself can run past 1000px
+   wide at typical desktop sizes, so a 56ch column was leaving a lot of
+   the right side of the page empty while text wrapped to more lines
+   than it needed to. Wider lines here means fewer wraps per paragraph,
+   which is a direct, meaningful cut to how tall a long entry ends up --
+   more effective than trimming margins further, and still well within
+   a comfortable reading measure (66ch). */
+.record .essay-body p {
+  font-size: clamp(14.5px, 1.35vh, 16px);
+  line-height: 1.5;
+  color: var(--ink);
+  margin: 0 0 clamp(9px, 1.1vh, 15px);
+  max-width: 66ch;
+}
+
+.record .essay-body p:first-of-type::first-letter {
+  font-style: italic;
+  font-weight: 900;
+  font-size: 3.5em;
+  line-height: 0.76;
+  float: left;
+  margin: 0.01em 0.08em 0 -0.01em;
+  color: var(--accent);
+}
+
+.record .annot { position: relative; margin-top: clamp(12px, 1.5vh, 20px); padding: 3px 0 3px 18px; border-left: 3px solid var(--accent); max-width: 60ch; }
+
+/* Bumped up from clamp(10,0.93vh,11) with tighter letter-spacing (was
+   0.14em) -- at the old size, bold + uppercase + wide tracking was
+   already a lot to ask of 10-11px, and the diagonal hatch pattern
+   sitting directly behind the letterforms added enough visual noise on
+   top of that to make it genuinely hard to read at a glance. Thinned the
+   hatch's own density (wider gaps, lighter line) so it still reads as a
+   highlighter accent without competing with the text sitting on it. */
+.record .annot-label {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--utility);
+  font-weight: 700;
+  font-size: clamp(11.5px, 1.05vh, 12.5px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-deep);
+  margin-bottom: 6px;
+  padding: 2px 8px 2px 0;
+  background-image: repeating-linear-gradient(-45deg, var(--accent-tint) 0 1.5px, transparent 1.5px 10px);
+  background-repeat: no-repeat;
+  background-position: -6px 0;
+  background-size: calc(100% + 6px) 100%;
+}
+
+.record .annot p { font-size: clamp(13.5px, 1.25vh, 15px); line-height: 1.55; color: var(--ink-soft); margin: 0 0 clamp(6px, 0.8vh, 10px); }
+.record .annot cite { display: block; font-style: italic; font-size: clamp(11px, 1.02vh, 12px); color: var(--ink-faint); }
+
+/* Motif note -- a structural aside tracking a recurring thread (e.g. the
+   violin motif) across chapters, distinct from .annot's research
+   citations: dashed rule instead of a solid accent border, so it reads as
+   "a note to self about the story's shape" rather than another source. */
+.record .motif-note {
+  margin-top: clamp(14px, 1.7vh, 22px);
+  padding-top: clamp(10px, 1.2vh, 16px);
+  border-top: 1px dashed var(--paper-line);
+  max-width: 54ch;
+}
+
+.record .motif-label {
+  font-family: var(--utility);
+  font-weight: 700;
+  font-size: clamp(9.5px, 0.88vh, 10.5px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 6px;
+}
+
+.record .motif-note p {
+  font-style: italic;
+  font-size: clamp(12.5px, 1.16vh, 13.5px);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+/* Pull quote -- a line lifted out of the body copy and given real
+   typographic weight, framed by thin accent rules rather than a box, so
+   it reads as emphasis rather than another annotation. */
+.record .pull-quote {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(19px, 1.75vh, 26px);
+  line-height: 1.28;
+  color: var(--ink);
+  border-top: 1px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
+  padding: clamp(10px, 1.2vh, 16px) 0;
+  margin: 6px 0 clamp(12px, 1.5vh, 20px);
+  max-width: 48ch;
+}
+
+/* Coda-only device -- the closing panel skips the usual research .annot
+   ("let it breathe") but keeps one small quiet flourish: a closing line
+   of real weight. */
+.record .coda-line {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(19px, 1.76vh, 25px);
+  color: var(--accent);
+  margin: clamp(14px, 1.7vh, 22px) 0 0;
+}
+
+/* ── coda: wide panel, diagonal mirror of the cover ────────────────────
+   Same geometry as .cover-split (corner-to-corner, inset to the content
+   area between the header/footer bars) but the OPPOSITE triangle is
+   filled: the cover is dark bottom-left / light top-right, this is light
+   bottom-left (the plain paper background, unfilled) / dark top-right. */
+.record .coda-split {
+  position: absolute;
+  top: clamp(30px, 4.2vh, 38px);
+  right: 0;
+  bottom: clamp(30px, 4.2vh, 38px);
+  left: 0;
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  background: #16130f;
+  z-index: 1;
+}
+
+/* DA CAPO runs the same cascade the cover's SOUND does (same step
+   pattern, one extra letter), D solid where the cover's S was hollow-
+   adjacent and vice versa -- since the zones underneath flipped colors,
+   each letter's fill flips too, to stay legible against whichever half
+   it actually lands on. */
+.record .coda-mark {
+  position: absolute;
+  top: clamp(30px, 4.2vh, 38px);
+  right: 0;
+  bottom: clamp(30px, 4.2vh, 38px);
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.record .coda-mark-letter {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--serif);
+  font-weight: 900;
+  font-style: italic;
+  font-size: clamp(90px, 16vw, 270px);
+  line-height: 0.1;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--accent);
+}
+
+.record .coda-mark-letter.is-solid {
+  color: #fbfaf7;
+  -webkit-text-stroke: 0;
+}
+
+.record .coda-mark-letter:nth-child(1) { top: 10%; left: 25%; }
+.record .coda-mark-letter:nth-child(2) { top: 25%; left: 33%; }
+.record .coda-mark-letter:nth-child(3) { top: 45%; left: 45%; }
+.record .coda-mark-letter:nth-child(4) { top: 60%; left: 55%; }
+.record .coda-mark-letter:nth-child(5) { top: 75%; left: 65%; }
+.record .coda-mark-letter:nth-child(6) { top: 90%; left: 75%; }
+
+/* Same slot .cover-blurb occupies on the cover -- bottom-left, anchored
+   by its bottom edge so it grows upward as content requires. That
+   anchoring is what keeps it legible without any color-inversion tricks:
+   bottom-left is the LIGHT triangle here (mirrored from the cover, where
+   it was dark), so as long as the block's top-right corner stays low
+   enough to still be under that triangle, plain dark ink reads fine --
+   no white override needed, unlike the cover's own version of this
+   block. Kicker moves in alongside the heading/body/closing line instead
+   of sitting alone up top, so the whole "To be continued" unit reads as
+   one piece, same as "§ From the Top" + the deck does on the cover. */
+.record .coda-blurb {
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(clamp(30px, 4.2vh, 38px) + 24px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 46ch;
+}
+
+.record .coda-blurb .kicker { margin-bottom: 0; }
+
+/* The full bibliography sits top-right instead of just the one echoed
+   citation -- the mirror of where the cover's own table of contents
+   sits, which is now the DARK triangle, so it needs the same light
+   ink-faint token .panel--dark uses rather than the usual (dark-on-
+   light) cite color. Growing straight down from a right-anchored corner
+   stays inside the dark triangle for the vast majority of the panel's
+   height (the boundary at this x is very close to the bottom edge), so
+   a 12-entry list has plenty of room before it would ever cross into
+   the light half -- the max-height/overflow below is just a safety net
+   for unusually short viewports, same reasoning as the chapter rail's
+   own overflow-y. */
+.record .sources {
+  position: absolute;
+  top: calc(clamp(30px, 4.2vh, 38px) + 24px);
+  right: var(--edge);
+  bottom: calc(clamp(30px, 4.2vh, 38px) + 24px);
+  z-index: 3;
+  max-width: 34ch;
+  text-align: right;
+  overflow-y: auto;
+}
+
+.record .sources-label {
+  font-family: var(--utility);
+  font-weight: 700;
+  font-size: clamp(10px, 0.93vh, 11px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c7c0b1;
+  margin-bottom: 10px;
+}
+
+.record .sources-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.record .sources-list cite {
+  display: block;
+  font-style: italic;
+  font-size: clamp(11px, 1vh, 12px);
+  line-height: 1.45;
+  color: #8b8474;
+}
+
+/* Links inherit the cite's own color (.record a { color: inherit } is
+   the site-wide default) -- just a thin underline to read as clickable
+   without looking like a different kind of text. */
+.record .sources-list cite a {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  opacity: 0.85;
+}
+
+.record .sources-list cite a:hover { opacity: 1; }
+
+.record .sources-note {
+  display: block;
+  font-size: clamp(10px, 0.9vh, 11px);
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+/* ── compact follow-on entry (same letter, no new bleed mark) ─────────
+   The giant mark introduces a letter once; further entries under that
+   same letter stay in the same chapter without repeating it -- a smaller
+   running numeral carries the continuity instead, so a short entry
+   doesn't read as an empty, under-filled version of a big one. */
+
+.record .entry-head { display: flex; align-items: baseline; gap: 18px; margin-bottom: clamp(8px, 1.3vh, 18px); }
+
+.record .entry-num {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(80px, 7.4vh, 140px);
+  line-height: 0.75;
+  -webkit-text-stroke: 1px var(--accent);
+  color: transparent;
+}
+
+.record .entry-copy h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: clamp(30px, 2.8vh, 46px);
+  line-height: 1.05;
+  margin: 0;
+  text-wrap: balance;
+}
+
+/* flex-start, not center -- these entries now carry a deck, several body
+   paragraphs, a pull-quote and a research annotation, same as a full
+   essay entry just without the giant mark, so centering a block this
+   tall would just push its top out of view on shorter screens. */
+.record .entry-copy { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; min-height: 0; overflow-y: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .record * { animation: none !important; transition: none !important; }
+  /* Only takes effect combined with the mobile block below (html's own
+     scroll-behavior:smooth there is what this is undoing) -- desktop's
+     horizontal scroller drives .scroller.scrollLeft directly via its own
+     rAF easing loop in music.js, never through html's scroll-behavior at
+     all, so this is inert for desktop users regardless of this setting. */
+  html { scroll-behavior: auto; }
+}
+
+/* ── mobile: vertical stack, not a side-scroller ────────────────────────
+   Everything above this point (sticky rail, horizontal flex scroller,
+   diagonal-split cover/coda, absolutely-positioned corner TOC/bibliography,
+   the staff-line masthead/folio bars with their clef/sharp/note
+   decoration) is built around having spare width to spend, and a phone
+   doesn't have any -- patching overflow on that layout (the previous
+   version of this block) was treating the symptom. This reflows the exact
+   same markup instead: normal top-to-bottom page scroll, chapters stack
+   instead of sitting side by side, the sticky rail becomes a one-time
+   inline chapter divider, and the masthead/folio bars drop entirely (the
+   site title already appears once, plainly, in the cover's own kicker).
+   Content and the parts of the typographic voice that don't depend on
+   spare width -- drop caps, pull-quotes, outlined numerals, the
+   annotation boxes, the dark/light tone alternation per entry -- all
+   carry over unchanged. music.js gates its scroll-rig / rail-tone-sync /
+   offsetLeft-jump logic behind this same max-width, so none of that runs
+   here either; native anchor jumps (see scroll-margin-top below) and
+   native page scroll handle everything instead. */
+@media (max-width: 760px) {
+  /* This site hard-codes overflow:hidden on html/body (see the top of
+     this file) specifically to enforce "no vertical page scroll" for the
+     desktop horizontal scroller. Mobile is the opposite: a normal
+     scrolling page is the whole point, so this un-does that -- including
+     re-beating the separate !important mobile override further up this
+     file (tui.css's own shared mobile layout also forces
+     overflow-y:hidden on body), which only works because this rule is
+     declared later in the file and wins the specificity tie on source
+     order. */
+  html {
+    height: auto;
+    overflow: visible;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    height: auto;
+    overflow-y: visible !important;
+    overflow-x: hidden;
+    /* tui.css's shared mobile layout also gives body a 2vw side padding
+       plus a grid-line background-image (its own "blueprint" texture,
+       used across the rest of the portfolio) -- invisible on desktop
+       (this page's body padding is 0 there, so .record already covers it
+       edge-to-edge) but exposed as a thin grid-patterned strip down both
+       sides once mobile reintroduces that padding. This page deliberately
+       opts out of the shared theme everywhere else (see the top of this
+       file), so it opts out here too: zero the side padding so .record's
+       own paper background runs full-bleed, same as desktop, and drop the
+       grid image entirely so nothing shows in the top/bottom padding
+       reserved for the fixed header/footer either. */
+    padding-left: 0;
+    padding-right: 0;
+    background-image: none;
+  }
+
+  .record .scroller {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
+
+  .record .chapter {
+    display: block;
+    border-right: none;
+    border-bottom: 1px solid var(--paper-line);
+  }
+
+  .record .chapter:last-child { border-bottom: none; }
+
+  /* Every masthead/folio on the page -- cover, every chapter-rail, every
+     individual entry -- carried the staff-line/clef/sharp/note motif.
+     Fine as a thin accent strip at desktop width; at phone width there's
+     no room for it to read as texture rather than clutter, which is
+     exactly what you flagged. Dropped everywhere rather than shrunk
+     further. "From the Top" still reads once, plainly, via the cover's
+     own kicker below -- nothing is lost, just the repeated bars. */
+  .record .masthead,
+  .record .folio {
+    display: none;
+  }
+
+  .record .panel {
+    flex: none;
+    width: 100%;
+    min-height: 0;
+    border-right: none;
+    padding: 48px 22px 44px;
+    overflow: visible;
+  }
+
+  /* .panel--compact only ever set flex-basis (moot now that panels are
+     plain blocks, not flex items) -- both compact and full entries carry
+     the plain .panel class too, so the rule above already covers them,
+     nothing extra to override here. */
+
+  /* The desktop double-barline is a 1px vertical line marking a
+     light<->dark seam between horizontally-adjacent panels -- meaningless
+     once panels stack vertically instead. Replaced with the same idea
+     turned 90 degrees: a horizontal double rule (matching the real
+     "double barline = something changes here" notation convention this
+     site already leans on) between a light entry and the dark one that
+     follows it, or vice versa. */
+  .record .panel:not(.panel--dark):has(+ .panel--dark)::after,
+  .record .panel--dark:has(+ .panel:not(.panel--dark))::after {
+    display: none;
+  }
+
+  .record .panel:not(.panel--dark) + .panel.panel--dark,
+  .record .panel--dark + .panel:not(.panel--dark) {
+    border-top: 3px double var(--paper-line);
+  }
+
+  .record .entry-copy {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  /* Jump targets (cover TOC links, in-page anchors) now resolve via plain
+     browser anchor scrolling -- see music.js, which skips its own
+     offsetLeft-based jump math on mobile entirely. This is the equivalent
+     of that script's old "shift past the rail" offset: without it, the
+     fixed mobile site header (2.5rem, see tui.css) would cover the first
+     chunk of whatever got jumped to. The extra ~110px on top of that
+     accounts for the chapter-rail itself, which is sticky on mobile (see
+     below) -- jumping straight to an entry other than a chapter's first
+     still lands it under that chapter's own already-stuck rail otherwise.
+     Approximate (the rail's real height varies a little with caption
+     length), erring generous. */
+  .record .panel {
+    scroll-margin-top: calc(2.5rem + 122px);
+  }
+
+  .record .essay-body p:first-of-type::first-letter { font-size: 2.6em; }
+
+  .record .entry-head { gap: 10px; }
+  .record .entry-num { font-size: clamp(50px, 18vw, 84px); }
+  .record .entry-copy h2 { font-size: clamp(32px, 10vw, 48px); }
+
+  /* ── chapter-rail: sticky sidebar -> sticky compact header ──────────
+     Still sticky on mobile, just turned 90 degrees: letter left, caption
+     right (instead of stacked and centered) cuts the rail's own height
+     down a lot, which is what leaves room for the nav row below without
+     the whole thing ballooning back up to the height a stacked version
+     would need. Sticks at the same top offset the fixed site header
+     itself reserves (see body's own padding-top above), so it settles in
+     just underneath that bar rather than being covered by it. */
+  .record .chapter-rail {
+    position: sticky;
+    /* The fixed site header is exactly 2.5rem tall (see tui.css) -- the
+       2vw used elsewhere on this page (e.g. .panel's scroll-margin-top) is
+       body's own separate margin padding, not part of the header itself.
+       Using that same 2vw here stuck the rail a visible gap *below* the
+       header's real bottom edge instead of flush against it. */
+    top: 2.5rem;
+    /* Resets the desktop rule's left: 0 (that rail sticks to the
+       scroller's left edge during horizontal scroll) -- currently inert
+       here either way, since body's overflow-x: hidden above means there's
+       no horizontal scroll for it to react to, but leaving a stale
+       horizontal-sticky value sitting alongside a vertical one reads as a
+       mistake to anyone auditing this later. */
+    left: auto;
+    z-index: 5;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    overflow: visible;
+    padding: 12px 20px;
+    border-right: none;
+    border-bottom: 1px solid var(--paper-line);
+    background: var(--paper);
+  }
+
+  .record .chapter-rail-head {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .record .chapter-rail-text {
+    display: block;
+    min-width: 0;
+  }
+
+  .record .chapter-rail-letter {
+    align-self: center;
+    width: auto;
+    flex: none;
+    font-size: clamp(32px, 11vw, 44px);
+    line-height: 1;
+  }
+
+  /* Both were hidden outright in the old narrow sticky sidebar (no room
+     in an ~84px column), then centered under the letter in the version
+     before this one -- now they sit in the letter's own row, left-aligned,
+     sized down to fit a compact single bar instead of a full block. */
+  .record .chapter-rail-caption,
+  .record .term-def {
+    display: block;
+    max-width: none;
+    margin-top: 2px;
+    font-size: clamp(11.5px, 3vw, 13px);
+    line-height: 1.35;
+  }
+
+  .record .term-def { margin-top: 0; }
+  .record .term-def + .chapter-rail-caption { margin-top: 3px; }
+
+  /* Compact horizontal S/O/U/N/D strip -- the per-chapter sub-entry list
+     (.rail-subindex) stays dropped (redundant with just scrolling down a
+     normal page), but jumping straight to another chapter is worth
+     keeping readily available now that there's a natural place to put it,
+     right where the old vertical nav list used to start. */
+  .record .rail-nav {
+    margin: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--paper-line);
+  }
+
+  .record .rail-index {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .record .rail-index > li {
+    flex: 1;
+    padding: 6px 0;
+    border-top: none;
+    text-align: center;
+  }
+
+  .record .rail-index a { text-align: center; }
+
+  /* ── cover: diagonal split + SOUND cascade -> plain vertical hero ──── */
+  .record .cover-split,
+  .record .cover-sound {
+    display: none;
+  }
+
+  .record .cover-body {
+    position: static;
+    flex: none;
+    align-items: stretch;
+    min-height: 0;
+    gap: 0;
+  }
+
+  /* The attention-grabbing element the cover was missing without a photo
+     -- a big display-type treatment of the site title standing in for a
+     hero image. order: -2 (lower than .cover-blurb's own -1 below) is
+     needed despite already being first in DOM order -- flex order sorts
+     by the number regardless of source order, so without this the blurb's
+     -1 would still put itself first. */
+  .record .cover-hero {
+    display: block;
+    order: -2;
+    font-family: var(--serif);
+    font-weight: 900;
+    font-style: italic;
+    font-size: clamp(48px, 15vw, 80px);
+    line-height: 0.95;
+    color: var(--ink);
+    margin: 0 0 28px;
+    text-wrap: balance;
+  }
+
+  /* order: -1 puts this after the hero but before .index despite coming
+     second in the markup (still needed there for the desktop bottom-left
+     anchor) -- hero, then kicker/title, then TOC. */
+  .record .cover-blurb {
+    position: static;
+    order: -1;
+    max-width: none;
+    bottom: auto;
+    overflow: visible;
+    margin: 0 0 32px;
+  }
+
+  /* Tuned for sitting over the diagonal split's dark triangle (near-white
+     text, pale gray kicker) -- with the split gone, mobile shows this
+     block on the plain paper background instead, so both need to flip
+     back to the normal dark-on-light tokens or they'd be unreadably
+     faint. */
+  .record .cover-blurb .kicker { color: var(--ink-soft); }
+  .record .cover-title { color: var(--ink); }
+
+  .record .index li { padding: 12px 0; }
+
+  /* Chapter-level only on mobile -- 17 individual entries expanded under
+     all 5 chapters at once (unlike the rail nav, which only ever expands
+     the current chapter) is what made this list run so long. Jumping to a
+     specific entry is still possible, just via scrolling to it or the
+     sticky chapter-rail's own compact nav instead of from here. */
+  .record .sub-index { display: none; }
+
+  /* ── coda: diagonal mirror + DA CAPO cascade -> plain closing block ── */
+  .record .coda-split,
+  .record .coda-mark {
+    display: none;
+  }
+
+  .record .coda-blurb {
+    position: static;
+    max-width: none;
+    bottom: auto;
+    overflow: visible;
+    margin: 0 0 40px;
+  }
+
+  /* Same light-on-dark -> dark-on-light flip as the cover's blurb above,
+     same reason: this block sat over .coda-split's dark triangle on
+     desktop, which is hidden on mobile. */
+  .record .sources {
+    position: static;
+    max-width: none;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    overflow: visible;
+    text-align: left;
+  }
+
+  .record .sources-label { color: var(--ink-faint); }
+  .record .sources-list cite { color: var(--ink-soft); }
+}
